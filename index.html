@@ -55,7 +55,27 @@ header{display:flex;justify-content:space-between;flex-wrap:wrap}h1,h3{margin:0 
 <section id="notes" hidden><div class="card"><h3>Add a note or reminder</h3><div class="add"><input type="date" id="ndate"><input type="text" id="ntext" placeholder="Example: collect admit card" maxlength="200"><button class="primary" id="nadd">Add</button></div><div id="nlist"></div></div></section>
 </main></div>
 <script type="module">
-// STEP A: paste your Firebase config between the braces
+// Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+import { getAnalytics } from "firebase/analytics";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyAg16Ot0RWyyTWQU81Atr98tIyymgCvhyA",
+  authDomain: "database-for-daily-task.firebaseapp.com",
+  projectId: "database-for-daily-task",
+  storageBucket: "database-for-daily-task.firebasestorage.app",
+  messagingSenderId: "382732984339",
+  appId: "1:382732984339:web:320c229c9212aa730e5fe6",
+  measurementId: "G-95XF67YNVF"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
 const firebaseConfig={apiKey:"",authDomain:"",projectId:"",appId:""};
 // STEP B: your Gmail address, in small letters
 const OWNER="yourname@gmail.com";
