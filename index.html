@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progress Books</title>
+<style>
+:root{--side:#1d2238;--bg:#f4f6fb;--ink:#1f2437;--soft:#6a708a;--line:#e3e6f0;--blue:#3d82f6;--up:#16965c;--down:#d64545}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+button,input,select{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+button{cursor:pointer}.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+#gate{min-height:100vh;display:flex;flex-wrap:wrap}
+.hero{flex:1 1 320px;background:linear-gradient(145deg,#1d2238,#3d52a8);color:#fff;padding:48px}
+.hero h1{font-size:34px;margin:0 0 10px}
+.login{flex:1 1 320px;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:32px;max-width:460px;margin:auto}
+.link{border:0;background:none;color:var(--blue);padding:4px}
+#app{display:flex;min-height:100vh}
+aside{width:200px;background:var(--side);padding:16px 10px;flex:none}
+aside b{display:block;color:#fff;font-size:18px;padding:0 8px 14px}
+aside button{display:block;width:100%;text-align:left;background:none;border:0;color:#ccd1e8;margin-bottom:4px}
+aside button.on{background:var(--blue);color:#fff}
+main{flex:1;min-width:0;padding:20px}
+header{display:flex;justify-content:space-between;flex-wrap:wrap}h1,h3{margin:0 0 10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
+.cards .card{margin:0}.num{font-size:28px;font-weight:700}.soft{color:var(--soft)}
+.row{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.row span{flex:1;overflow-wrap:anywhere}.row input[type=checkbox]{width:20px;height:20px;accent-color:var(--up)}
+.add{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.add input[type=text]{flex:1 1 180px}
+.due{color:var(--down);font-weight:700}progress{width:100%;accent-color:var(--up)}svg{width:100%;display:block}
+@media(max-width:640px){#app{flex-direction:column}aside{width:100%;display:flex;flex-wrap:wrap;gap:4px;padding:8px}aside b{display:none}aside button{width:auto;margin:0}main{padding:12px}.hero{padding:28px}}
+</style></head><body>
+<div id="gate">
+<div class="hero"><h1>Progress Books</h1><p>Your tasks, reminders and daily improvement in one private place.</p></div>
+<div class="login"><h3>Sign in</h3>
+<input id="email" type="email" placeholder="Gmail address" autocomplete="email">
+<input id="pass" type="password" placeholder="Password (6 or more characters)" autocomplete="current-password">
+<button class="primary" id="signin">Sign in</button>
+<button id="google">Continue with Google</button>
+<div><button class="link" id="signup">Create account</button><button class="link" id="forgot">Forgot password</button></div>
+<button id="preview" hidden>Open preview</button>
+<div id="msg" class="soft"></div></div></div>
+<div id="app" hidden>
+<aside><b>Progress Books</b>
+<button data-v="dash" class="on">Dashboard</button><button data-v="day">Daily tick</button><button data-v="tasks">Tasks</button><button data-v="notes">Notes</button><button id="backup">Download backup</button><button id="out">Sign out</button></aside>
+<main>
+<header><h1 id="title">Dashboard</h1><span id="status" class="soft"></span></header>
+<section id="dash">
+<div class="cards"><div class="card"><div class="soft">Progress score</div><div class="num" id="score"></div></div><div class="card"><div class="soft">Done today</div><div class="num" id="done"></div></div><div class="card"><div class="soft">Good day streak</div><div class="num" id="streak"></div></div></div>
+<div class="card"><h3>Reminders</h3><div id="soon"></div></div>
+<div class="card"><h3>Improvement, last 30 days</h3><div class="soft">Above the dashed middle line is positive.</div><div id="chart"></div></div>
+<div class="card"><h3>Percentage done each day</h3><div id="bars"></div></div>
+</section>
+<section id="day" hidden><div class="card"><input type="date" id="date"> <progress id="bar" max="1"></progress><h3>Daily tasks</h3><div id="daily"></div><h3>Tasks for this date only</h3><div id="special"></div></div></section>
+<section id="tasks" hidden><div class="card"><h3>Add a task</h3><div class="add"><input type="text" id="tname" placeholder="Task name" maxlength="80"><select id="ttype"><option value="daily">Every day</option><option value="date">One date only</option></select><input type="date" id="tdate" hidden><button class="primary" id="tadd">Add</button></div><div id="tlist"></div></div></section>
+<section id="notes" hidden><div class="card"><h3>Add a note or reminder</h3><div class="add"><input type="date" id="ndate"><input type="text" id="ntext" placeholder="Example: collect admit card" maxlength="200"><button class="primary" id="nadd">Add</button></div><div id="nlist"></div></div></section>
+</main></div>
+<script type="module">
+// STEP A: paste your Firebase config between the braces
+const firebaseConfig={apiKey:"",authDomain:"",projectId:"",appId:""};
+// STEP B: your Gmail address, in small letters
+const OWNER="yourname@gmail.com";
+
+const $=id=>document.getElementById(id);
+const key=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const shift=(k,n)=>{const d=new Date(k+'T12:00');d.setDate(d.getDate()+n);return key(d)};
+const el=(tag,props,...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+const uid=()=>Date.now().toString(36);
+let state={days:{}},write;
+
+function seed(){
+  const names=state.tasks||['Wake before 6','Sleep before 10','Eat 3 times','Probiotic and fiber','Protein','Exercise','Study and business update','Communication or life skill'];
+  const items={};names.forEach((name,i)=>items[i]={name,from:'2000-01-01'});
+  return {items,notes:{a:{date:'2026-12-20',text:'XAT admit card (tentative date)'},b:{date:'2027-01-03',text:'XAT exam, 2 to 5 PM'}}};
+}
+const all=o=>Object.entries(o||{}).filter(e=>e[1]);
+const active=k=>all(state.items).filter(([,t])=>t.date?t.date===k:t.from<=k&&(!t.to||k<=t.to));
+const ticked=k=>(state.days[k]||[]).map(String);
+const stat=k=>{const a=active(k),t=ticked(k);return {n:a.filter(([id])=>t.includes(id)).length,all:a.length}};
+function history(){
+  const first=Object.keys(state.days).filter(k=>ticked(k).length).sort()[0],out=[];
+  let total=0,streak=0;
+  if(first)for(let k=first;k<=key();k=shift(k,1)){
+    const s=stat(k);if(!s.all)continue;
+    const good=s.n*2>s.all,today=k===key();
+    if(good){total++;streak++}else if(!today){streak=0;if(s.n*2<s.all)total--}
+    out.push({k,total,pct:s.n/s.all,good});
+  }
+  return {out,streak};
+}
+const svg=(body,a,b)=>'<svg viewBox="0 0 600 220">'+body+'<text x="30" y="215" font-size="12">'+a+'</text><text x="590" y="215" font-size="12" text-anchor="end">'+b+'</text></svg>';
+const mid='<line x1="30" x2="590" y1="100" y2="100" stroke="#9a9fb5" stroke-dasharray="6 5"/>';
+function charts(h){
+  const p=h.slice(-30);
+  if(!p.length){$('chart').textContent=$('bars').textContent='Tick your first task to start the graph.';return}
+  const max=Math.max(5,...p.map(q=>Math.abs(q.total))),x=i=>p.length>1?30+i*560/(p.length-1):310,y=v=>100-v*85/max,a=p[0].k,b=p[p.length-1].k;
+  $('chart').innerHTML=svg(mid+'<text x="4" y="19" font-size="12">+'+max+'</text><text x="10" y="104" font-size="12">0</text><text x="4" y="189" font-size="12">-'+max+'</text><polyline fill="none" stroke="#3d82f6" stroke-width="3" points="'+p.map((q,i)=>x(i)+','+y(q.total)).join(' ')+'"/>'+p.map((q,i)=>'<circle r="4" cx="'+x(i)+'" cy="'+y(q.total)+'" fill="'+(q.total<0?'#d64545':'#16965c')+'"/>').join(''),a,b);
+  $('bars').innerHTML=svg(p.map((q,i)=>'<rect x="'+(32+i*18.6)+'" y="'+(195-q.pct*180)+'" width="14" height="'+q.pct*180+'" fill="'+(q.good?'#16965c':'#d64545')+'"/>').join(''),a,b);
+}
+function noteRow([id,n]){
+  const left=Math.round((new Date(n.date+'T12:00')-new Date(key()+'T12:00'))/864e5);
+  const when=left===0?'Today':left>0?'In '+left+' days':'Overdue';
+  const box=el('input',{type:'checkbox',checked:!!n.done,title:'Mark done',onchange:()=>save('notes',id,{...n,done:box.checked})});
+  return el('div',{className:'row'},box,el('span',{},n.date+'  '+n.text),el('small',{className:left<=0&&!n.done?'due':'soft'},n.done?'Done':when),el('button',{textContent:'Delete',onclick:()=>save('notes',id,null)}));
+}
+const fill=(id,rows,empty)=>$(id).replaceChildren(...(rows.length?rows:[el('p',{className:'soft'},empty)]));
+function tickRow(k,[id,t]){
+  const box=el('input',{type:'checkbox',checked:ticked(k).includes(id)});
+  box.onchange=()=>{const s=new Set(ticked(k));box.checked?s.add(id):s.delete(id);save('days',k,[...s])};
+  return el('label',{className:'row'},box,el('span',{},t.name));
+}
+function draw(){
+  const {out,streak}=history(),score=out.length?out[out.length-1].total:0,s=stat(key());
+  $('score').textContent=(score>0?'+':'')+score;$('score').style.color=score<0?'var(--down)':'var(--up)';
+  $('done').textContent=s.n+' / '+s.all;$('streak').textContent=streak;
+  charts(out);
+  const notes=all(state.notes).sort((a,b)=>a[1].date.localeCompare(b[1].date));
+  fill('soon',notes.filter(n=>!n[1].done).slice(0,5).map(noteRow),'No reminders. Add one under Notes.');
+  fill('nlist',notes.map(noteRow),'No notes yet.');
+  const k=$('date').value,list=active(k),d=stat(k);
+  $('bar').value=d.all?d.n/d.all:0;
+  fill('daily',list.filter(t=>!t[1].date).map(t=>tickRow(k,t)),'No daily tasks.');
+  fill('special',list.filter(t=>t[1].date).map(t=>tickRow(k,t)),'Nothing extra for this date.');
+  fill('tlist',all(state.items).filter(([,t])=>t.date||!t.to).map(([id,t])=>el('div',{className:'row'},el('span',{},t.name),el('small',{className:'soft'},t.date||'Every day'),el('button',{textContent:'Remove',onclick:()=>save('items',id,t.date?null:{...t,to:shift(key(),-1)})}))),'No tasks yet.');
+}
+function save(group,id,value){(state[group]??={})[id]=value;write({[group]:{[id]:value}});draw()}
+
+$('date').value=$('ndate').value=$('tdate').value=key();$('date').max=key();$('date').onchange=draw;
+$('ttype').onchange=()=>$('tdate').hidden=$('ttype').value!=='date';
+$('tadd').onclick=()=>{
+  const name=$('tname').value.trim(),one=$('ttype').value==='date';
+  if(!name||(one&&!$('tdate').value))return;
+  $('tname').value='';save('items',uid(),one?{name,date:$('tdate').value}:{name,from:key()});
+};
+$('nadd').onclick=()=>{
+  const text=$('ntext').value.trim(),date=$('ndate').value;
+  if(!text||!date)return;
+  $('ntext').value='';save('notes',uid(),{text,date});
+};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-v]').forEach(a=>{a.classList.toggle('on',a===b);$(a.dataset.v).hidden=a!==b});
+  $('title').textContent=b.textContent;
+});
+$('backup').onclick=()=>el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(state)])),download:'progress-backup-'+key()+'.json'}).click();
+const open_=()=>{$('gate').hidden=true;$('app').hidden=false;draw()};
+const say=t=>$('msg').textContent=t;
+
+if(!firebaseConfig.apiKey){
+  say('Online sign-in starts after you add your Firebase config.');
+  $('preview').hidden=false;
+  ['signin','google','signup','forgot'].forEach(i=>$(i).disabled=true);
+  $('preview').onclick=()=>{
+    try{Object.assign(state,JSON.parse(localStorage.getItem('pb'))||{})}catch(e){}
+    if(!state.items)Object.assign(state,seed());
+    write=()=>{try{localStorage.setItem('pb',JSON.stringify(state))}catch(e){}};
+    $('status').textContent='Preview: saved only in this browser';$('out').hidden=true;open_();
+  };
+}else{
+  const base='https://www.gstatic.com/firebasejs/10.12.0/firebase-';
+  const [{initializeApp},A,F]=await Promise.all(['app','auth','firestore'].map(n=>import(base+n+'.js')));
+  const app=initializeApp(firebaseConfig),auth=A.getAuth(app),db=F.getFirestore(app);
+  const mail=()=>$('email').value.trim().toLowerCase(),fail=e=>say(e.code||e.message);
+  const mine=()=>mail()===OWNER||(say('This site is private.'),false);
+  $('signin').onclick=()=>A.signInWithEmailAndPassword(auth,mail(),$('pass').value).catch(fail);
+  $('google').onclick=()=>A.signInWithPopup(auth,new A.GoogleAuthProvider()).catch(fail);
+  $('signup').onclick=()=>mine()&&A.createUserWithEmailAndPassword(auth,mail(),$('pass').value).catch(fail);
+  $('forgot').onclick=()=>mine()&&A.sendPasswordResetEmail(auth,mail()).then(()=>say('Check your email for the reset link.')).catch(fail);
+  $('out').onclick=()=>A.signOut(auth).then(()=>location.reload());
+  let stop;
+  A.onAuthStateChanged(auth,async user=>{
+    if(stop)stop();
+    if(!user)return;
+    if(user.email!==OWNER){say('This site is private.');return A.signOut(auth)}
+    if(!user.emailVerified){await A.sendEmailVerification(user).catch(fail);say('Open the verification link in your email, then sign in again.');return A.signOut(auth)}
+    const ref=F.doc(db,'users',user.uid);
+    write=data=>{$('status').textContent='Saving…';F.setDoc(ref,data,{merge:true}).then(()=>$('status').textContent='Saved online').catch(e=>$('status').textContent='NOT saved: '+e.code)};
+    let ready=false;
+    stop=F.onSnapshot(ref,{includeMetadataChanges:true},snap=>{
+      if(!ready&&snap.metadata.fromCache)return;
+      Object.assign(state,snap.data()||{});
+      if(!state.items){const s=seed();Object.assign(state,s);write(s)}
+      if(ready)draw();else{ready=true;open_()}
+    },e=>say('Could not load: '+e.code));
+  });
+}
+</script></body></html>
